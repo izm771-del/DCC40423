@@ -1,0 +1,1519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DCC40423 — Structural Analysis Dashboard</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f0f4f8;
+    --sidebar-bg: #1a3c5e;
+    --sidebar-hover: #22507d;
+    --sidebar-active: #2e6da4;
+    --sidebar-text: #c8dff0;
+    --sidebar-active-text: #ffffff;
+    --accent: #2e6da4;
+    --accent2: #1a9e8f;
+    --card-bg: #ffffff;
+    --border: #d1dde8;
+    --text: #1e2d3d;
+    --muted: #5a7a96;
+    --success: #1a9e8f;
+    --warning: #e07b00;
+    --danger: #c0392b;
+    --header-bg: #1a3c5e;
+  }
+  body { font-family: -apple-system, "Segoe UI", system-ui, sans-serif; font-size: 14px; background: var(--bg); color: var(--text); display: flex; flex-direction: column; min-height: 100vh; }
+
+  /* HEADER */
+  .header { background: var(--header-bg); color: #fff; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .header-logo { width: 42px; height: 42px; background: #2e6da4; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; color: #fff; flex-shrink: 0; }
+  .header-title { font-size: 16px; font-weight: 700; line-height: 1.3; }
+  .header-sub { font-size: 12px; color: #9bbdd4; }
+  .role-switcher { display: flex; align-items: center; gap: 8px; }
+  .role-switcher label { font-size: 12px; color: #9bbdd4; }
+  .role-btn { padding: 5px 14px; border-radius: 20px; border: 1.5px solid #2e6da4; background: transparent; color: #9bbdd4; font-size: 12px; cursor: pointer; transition: all .2s; }
+  .role-btn.active { background: #2e6da4; color: #fff; border-color: #2e6da4; }
+  .student-select-wrap { display: none; align-items: center; gap: 6px; }
+  .student-select-wrap.visible { display: flex; }
+  .student-select-wrap label { font-size: 12px; color: #9bbdd4; }
+  .student-select-wrap select { padding: 4px 8px; border-radius: 6px; border: 1px solid #2e6da4; background: #22507d; color: #fff; font-size: 12px; }
+
+  /* LAYOUT */
+  .layout { display: flex; flex: 1; }
+
+  /* SIDEBAR */
+  .sidebar { width: 220px; background: var(--sidebar-bg); flex-shrink: 0; display: flex; flex-direction: column; padding-top: 16px; }
+  .sidebar-nav { flex: 1; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 11px 20px; cursor: pointer; color: var(--sidebar-text); font-size: 13.5px; border-left: 3px solid transparent; transition: all .18s; user-select: none; }
+  .nav-item:hover { background: var(--sidebar-hover); color: #fff; }
+  .nav-item.active { background: var(--sidebar-active); color: var(--sidebar-active-text); border-left-color: #5bc8f5; font-weight: 600; }
+  .nav-item .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+  .nav-item.lecturer-only { display: none; }
+  .nav-item.lecturer-only.visible { display: flex; }
+  .sidebar-footer { padding: 14px 20px; font-size: 11px; color: #4a7a9b; border-top: 1px solid #22507d; }
+
+  /* MAIN */
+  .main { flex: 1; padding: 24px; overflow-y: auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* CARDS */
+  .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; padding: 20px 24px; margin-bottom: 20px; }
+  .card-title { font-size: 15px; font-weight: 700; color: var(--accent); margin-bottom: 14px; padding-bottom: 8px; border-bottom: 2px solid var(--border); display: flex; align-items: center; gap: 8px; }
+  .page-title { font-size: 20px; font-weight: 700; color: var(--text); margin-bottom: 20px; }
+
+  /* STAT CARDS */
+  .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-bottom: 20px; }
+  .stat-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; text-align: center; }
+  .stat-card .stat-val { font-size: 28px; font-weight: 700; color: var(--accent); }
+  .stat-card .stat-label { font-size: 11px; color: var(--muted); margin-top: 4px; text-transform: uppercase; letter-spacing: .5px; }
+  .stat-card.teal .stat-val { color: var(--accent2); }
+  .stat-card.orange .stat-val { color: var(--warning); }
+  .stat-card.red .stat-val { color: var(--danger); }
+
+  /* TABLE */
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: #e8f1f9; color: var(--accent); font-weight: 600; padding: 9px 12px; text-align: left; border-bottom: 2px solid var(--border); }
+  td { padding: 8px 12px; border-bottom: 1px solid #eef2f6; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f5f9fd; }
+
+  /* BADGE */
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
+  .badge-green { background: #d4f4ee; color: #0e7a6a; }
+  .badge-blue { background: #dbeafe; color: #1e40af; }
+  .badge-orange { background: #fef3c7; color: #92400e; }
+  .badge-red { background: #fee2e2; color: #991b1b; }
+  .badge-gray { background: #e5e7eb; color: #374151; }
+  .badge-purple { background: #ede9fe; color: #5b21b6; }
+
+  /* PROGRESS BAR */
+  .progress-wrap { background: #e8f1f9; border-radius: 6px; height: 10px; width: 100%; overflow: hidden; }
+  .progress-bar { height: 100%; border-radius: 6px; background: var(--accent2); transition: width .4s; }
+
+  /* ASSESS TABS */
+  .assess-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  .assess-tab { padding: 7px 14px; border-radius: 6px; border: 1.5px solid var(--border); background: #fff; color: var(--muted); cursor: pointer; font-size: 13px; transition: all .18s; white-space: nowrap; }
+  .assess-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  .assess-panel { display: none; }
+  .assess-panel.active { display: block; }
+
+  /* FILE LIST */
+  .file-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; }
+  .file-row { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-radius: 7px; background: #f0f6fc; border: 1px solid var(--border); }
+  .file-icon { font-size: 16px; flex-shrink: 0; }
+  .file-name { flex: 1; font-size: 13px; }
+  .file-name a { color: var(--accent); text-decoration: none; font-weight: 500; }
+  .file-name a:hover { text-decoration: underline; }
+  .file-locked { font-size: 11px; color: var(--warning); background: #fef9e7; border: 1px solid #fde68a; border-radius: 10px; padding: 2px 8px; flex-shrink: 0; }
+  .file-del { background: none; border: none; color: #c0392b; cursor: pointer; font-size: 15px; padding: 2px 6px; border-radius: 4px; }
+  .file-del:hover { background: #fee2e2; }
+  .file-empty { font-size: 13px; color: #aaa; padding: 8px 2px; }
+
+  /* SUBMISSION LIST */
+  .sub-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 7px; background: #f7f9fc; border: 1px solid var(--border); margin-bottom: 8px; }
+  .sub-name { flex: 1; font-size: 13px; font-weight: 500; }
+  .sub-status { font-size: 12px; }
+  .sub-date { font-size: 11px; color: var(--muted); flex-shrink: 0; }
+  .sub-del { background: none; border: none; color: #c0392b; cursor: pointer; font-size: 15px; padding: 2px 6px; border-radius: 4px; }
+  .sub-del:hover { background: #fee2e2; }
+  .sub-actions { display: flex; gap: 6px; align-items: center; }
+
+  /* CHAPTER CARDS */
+  .chapter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .chapter-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+  .chapter-card .ch-num { font-size: 11px; font-weight: 700; color: var(--accent2); text-transform: uppercase; letter-spacing: .5px; }
+  .chapter-card .ch-title { font-size: 14px; font-weight: 600; color: var(--text); margin: 4px 0 10px; line-height: 1.4; }
+  .chapter-card .ch-links { display: flex; flex-direction: column; gap: 6px; }
+  .ch-link-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 6px; background: #f0f6fc; border: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+  .ch-link-row .ch-link-label { flex: 1; }
+
+  /* CO BADGE */
+  .co-badge { display: inline-block; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; font-size: 13px; line-height: 36px; text-align: center; }
+
+  /* GRADE COLOURS */
+  .grade-A { color: #0e7a6a; font-weight: 700; }
+  .grade-B { color: #1e40af; font-weight: 700; }
+  .grade-C { color: #92400e; font-weight: 700; }
+  .grade-D { color: #c0392b; font-weight: 700; }
+  .grade-F { color: #7f1d1d; font-weight: 700; }
+
+  /* JSU */
+  .jsu-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+  .jsu-tab { padding: 7px 18px; border-radius: 6px; border: 1.5px solid var(--border); background: #fff; color: var(--muted); cursor: pointer; font-size: 13px; transition: all .18s; }
+  .jsu-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  .jsu-panel { display: none; }
+  .jsu-panel.active { display: block; }
+
+  /* FORM */
+  .form-row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  input[type=text], input[type=number], select { padding: 7px 10px; border: 1.5px solid var(--border); border-radius: 6px; font-size: 13px; color: var(--text); background: #fff; outline: none; transition: border .18s; }
+  input:focus, select:focus { border-color: var(--accent); }
+  .btn { padding: 7px 16px; border-radius: 6px; border: none; cursor: pointer; font-size: 13px; font-weight: 600; transition: background .18s; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #245a8a; }
+  .btn-teal { background: var(--accent2); color: #fff; }
+  .btn-teal:hover { background: #148071; }
+  .btn-sm { padding: 4px 10px; font-size: 12px; }
+  .mark-input { width: 70px; }
+
+  /* ALERT */
+  .alert { padding: 10px 16px; border-radius: 7px; font-size: 13px; margin-bottom: 14px; }
+  .alert-info { background: #e0f0fb; color: #1a4f7a; border-left: 4px solid var(--accent); }
+  .alert-lock { background: #fef9e7; color: #7d5a00; border-left: 4px solid var(--warning); }
+  .alert-success { background: #d4f4ee; color: #0e5a4a; border-left: 4px solid var(--accent2); }
+
+  /* MY SUBMISSION PANEL */
+  .my-sub-card { background: #f0f9f7; border: 1.5px solid #a7e3d8; border-radius: 10px; padding: 18px 22px; margin-bottom: 14px; }
+  .my-sub-card .ms-title { font-size: 14px; font-weight: 700; color: var(--accent2); margin-bottom: 10px; }
+  .my-sub-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid #c8e9e3; font-size: 13px; }
+  .my-sub-row:last-child { border-bottom: none; }
+  .my-sub-row .ms-label { color: var(--muted); }
+  .my-sub-row .ms-val { font-weight: 600; color: var(--text); }
+
+  @media (max-width: 700px) {
+    .sidebar { width: 56px; }
+    .nav-item span { display: none; }
+    .nav-item .nav-icon { margin: auto; }
+    .header-sub { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-left">
+    <div class="header-logo">SA</div>
+    <div>
+      <div class="header-title">DCC40423 — Structural Analysis</div>
+      <div class="header-sub">Politeknik Ungku Omar &nbsp;|&nbsp; Department of Civil Engineering &nbsp;|&nbsp; Semester 1, 2025/2026</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+    <div class="student-select-wrap" id="student-select-wrap">
+      <label>Logged in as:</label>
+      <select id="student-login-select" onchange="setStudentLogin()">
+        <option value="">— Select Student —</option>
+      </select>
+    </div>
+    <div class="role-switcher">
+      <label>View as:</label>
+      <button class="role-btn active" id="btn-lecturer" onclick="setRole('lecturer')">Lecturer</button>
+      <button class="role-btn" id="btn-student" onclick="setRole('student')">Student</button>
+    </div>
+  </div>
+</div>
+
+<!-- LAYOUT -->
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <div class="sidebar-nav">
+      <div class="nav-item active" onclick="showPage('page-info')" id="nav-info">
+        <span class="nav-icon">🏛️</span><span>Course Info</span>
+      </div>
+      <div class="nav-item" onclick="showPage('page-co')" id="nav-co">
+        <span class="nav-icon">🎯</span><span>Course Outcomes</span>
+      </div>
+      <div class="nav-item" onclick="showPage('page-notes')" id="nav-notes">
+        <span class="nav-icon">📂</span><span>Notes &amp; Materials</span>
+      </div>
+      <div class="nav-item lecturer-only" onclick="showPage('page-jsu')" id="nav-jsu">
+        <span class="nav-icon">📋</span><span>JSU</span>
+      </div>
+      <div class="nav-item lecturer-only" onclick="showPage('page-students')" id="nav-students">
+        <span class="nav-icon">👥</span><span>Students</span>
+      </div>
+      <div class="nav-item" onclick="showPage('page-marks')" id="nav-marks">
+        <span class="nav-icon">📝</span><span>Assessment</span>
+      </div>
+      <div class="nav-item" onclick="showPage('page-analysis')" id="nav-analysis">
+        <span class="nav-icon">📊</span><span>Analysis</span>
+      </div>
+    </div>
+    <div class="sidebar-footer">DCC40423 &copy; 2025</div>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+
+    <!-- ===== PAGE 1: COURSE INFO ===== -->
+    <div class="page active" id="page-info">
+      <div class="page-title">🏛️ Course Information</div>
+      <div class="stat-row">
+        <div class="stat-card"><div class="stat-val">10</div><div class="stat-label">Registered Students</div></div>
+        <div class="stat-card teal"><div class="stat-val">3</div><div class="stat-label">Credit Hours</div></div>
+        <div class="stat-card orange"><div class="stat-val">50%</div><div class="stat-label">Continuous Assess.</div></div>
+        <div class="stat-card orange"><div class="stat-val">50%</div><div class="stat-label">Final Exam</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">📌 Course Details</div>
+        <div class="tbl-wrap">
+          <table>
+            <tr><th style="width:200px">Item</th><th>Information</th></tr>
+            <tr><td>Course Code</td><td><strong>DCC40423</strong></td></tr>
+            <tr><td>Course Name</td><td><strong>Structural Analysis</strong></td></tr>
+            <tr><td>Department</td><td>Department of Civil Engineering</td></tr>
+            <tr><td>Institution</td><td>Politeknik Ungku Omar (PUO)</td></tr>
+            <tr><td>Semester</td><td>Semester 1, 2025/2026</td></tr>
+            <tr><td>Credit Hours</td><td>3</td></tr>
+            <tr><td>Total Students</td><td>10</td></tr>
+            <tr><td>Assessment Split</td><td>Continuous Assessment (PB) 50% + Final Examination (PA) 50%</td></tr>
+            <tr><td>Lecturer</td><td id="lec-name-display">[Lecturer Name]</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="card lecturer-only" id="edit-info-card">
+        <div class="card-title">✏️ Update Lecturer Name</div>
+        <div class="form-row">
+          <input type="text" id="lec-name-input" placeholder="Enter lecturer name" style="width:280px">
+          <button class="btn btn-primary" onclick="saveLecturerName()">Save</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">📖 Course Synopsis</div>
+        <p style="line-height:1.8;color:#3a5a7a;">
+          This course covers advanced methods of structural analysis for statically indeterminate structures.
+          Topics include the Moment Distribution Method for beams and portal frames, Influence Line analysis,
+          truss analysis (determinate and indeterminate), and displacement methods for trusses.
+          Students will develop analytical skills to solve real-world civil engineering structural problems.
+        </p>
+      </div>
+    </div>
+
+    <!-- ===== PAGE 2: COURSE OUTCOMES ===== -->
+    <div class="page" id="page-co">
+      <div class="page-title">🎯 Course Outcomes (CO)</div>
+      <div class="alert alert-info">Course Outcomes define the expected competencies students should achieve upon completion of this course.</div>
+      <div class="card">
+        <div class="card-title">📋 CO Summary</div>
+        <div class="tbl-wrap">
+          <table>
+            <tr>
+              <th>CO</th><th>Statement</th><th>Assessment Method</th><th>Chapter</th><th>Target (%)</th><th>Achievement (%)</th>
+            </tr>
+            <tr>
+              <td><span class="co-badge">CO1</span></td>
+              <td>Explain the concept of statically indeterminate structural analysis</td>
+              <td>Test 1</td><td>Ch. 1 &amp; 2</td><td>50</td>
+              <td><span id="co1-ach">—</span></td>
+            </tr>
+            <tr>
+              <td><span class="co-badge">CO2</span></td>
+              <td>Analyse beams using the Moment Distribution Method</td>
+              <td>Test 2 / Case Analysis 1</td><td>Ch. 1</td><td>50</td>
+              <td><span id="co2-ach">—</span></td>
+            </tr>
+            <tr>
+              <td><span class="co-badge">CO3</span></td>
+              <td>Analyse portal frames using the Moment Distribution Method</td>
+              <td>Case Analysis 2</td><td>Ch. 2</td><td>50</td>
+              <td><span id="co3-ach">—</span></td>
+            </tr>
+            <tr>
+              <td><span class="co-badge">CO4</span></td>
+              <td>Solve truss problems using determinate and indeterminate methods</td>
+              <td>Final Examination</td><td>Ch. 4, 5 &amp; 6</td><td>50</td>
+              <td><span id="co4-ach">—</span></td>
+            </tr>
+            <tr>
+              <td><span class="co-badge">CO5</span></td>
+              <td>Apply influence line method to determine critical load positions</td>
+              <td>Final Examination</td><td>Ch. 3</td><td>50</td>
+              <td><span id="co5-ach">—</span></td>
+            </tr>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">📊 CO Achievement vs Target</div>
+        <div id="co-bar-chart" style="padding:10px 0;"></div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE 3: NOTES & MATERIALS ===== -->
+    <div class="page" id="page-notes">
+      <div class="page-title">📂 Notes &amp; Teaching Materials</div>
+      <div class="alert alert-info">Click on any resource link below to access notes. Lecturers can add or update links for each chapter.</div>
+      <div class="chapter-grid" id="chapter-grid"></div>
+      <div class="card lecturer-only" id="add-note-card">
+        <div class="card-title">➕ Add / Update Note Link</div>
+        <div class="form-row">
+          <select id="note-chapter" style="width:250px">
+            <option value="0">Chapter 1 — Moment Distribution (Beams)</option>
+            <option value="1">Chapter 2 — Moment Distribution (Portal Frames)</option>
+            <option value="2">Chapter 3 — Influence Line Method</option>
+            <option value="3">Chapter 4 — Statically Determinate Trusses</option>
+            <option value="4">Chapter 5 — Displacement of Determinate Trusses</option>
+            <option value="5">Chapter 6 — Statically Indeterminate Trusses</option>
+          </select>
+          <select id="note-type" style="width:160px">
+            <option value="lecture">Lecture Notes</option>
+            <option value="exercise">Exercise</option>
+            <option value="solution">Solution</option>
+            <option value="reference">Reference</option>
+          </select>
+          <input type="text" id="note-label" placeholder="Label (e.g. Week 1 Notes)" style="width:200px">
+          <input type="text" id="note-url" placeholder="URL or file path" style="width:220px">
+          <button class="btn btn-teal" onclick="addNote()">Add</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE 4: JSU (LECTURER ONLY) ===== -->
+    <div class="page" id="page-jsu">
+      <div class="page-title">📋 JSU — Table of Test Specifications</div>
+      <div class="alert alert-lock">🔒 This section is accessible to <strong>Lecturers only</strong>.</div>
+      <div class="jsu-tabs">
+        <div class="jsu-tab active" onclick="switchJSU('ca')">Continuous Assessment (PB)</div>
+        <div class="jsu-tab" onclick="switchJSU('fe')">Final Examination (PA)</div>
+      </div>
+      <div class="jsu-panel active" id="jsu-ca">
+        <div class="card">
+          <div class="card-title">📝 JSU — Continuous Assessment (PB) | Total: 50%</div>
+          <div class="tbl-wrap">
+            <table>
+              <tr>
+                <th rowspan="2">Chapter</th><th rowspan="2">Topic</th><th rowspan="2">CO</th>
+                <th colspan="3" style="text-align:center;background:#d4e9fa">Cognitive Level (Bloom's)</th>
+                <th rowspan="2">Marks</th><th rowspan="2">%</th>
+              </tr>
+              <tr>
+                <th style="background:#e0f0fa">C1–C2 (Knowledge)</th>
+                <th style="background:#e0f0fa">C3–C4 (Application)</th>
+                <th style="background:#e0f0fa">C5–C6 (Evaluation)</th>
+              </tr>
+              <tr><td>Chapter 1</td><td>Moment Distribution Method (Beams)</td><td>CO1, CO2</td><td style="text-align:center">10</td><td style="text-align:center">20</td><td style="text-align:center">—</td><td style="text-align:center"><strong>30</strong></td><td style="text-align:center">30%</td></tr>
+              <tr><td>Chapter 2</td><td>Moment Distribution (Non-Sway Portal Frame)</td><td>CO1, CO3</td><td style="text-align:center">10</td><td style="text-align:center">30</td><td style="text-align:center">—</td><td style="text-align:center"><strong>40</strong></td><td style="text-align:center">40%</td></tr>
+              <tr><td>Chapter 3</td><td>Influence Line Method</td><td>CO5</td><td style="text-align:center">10</td><td style="text-align:center">20</td><td style="text-align:center">—</td><td style="text-align:center"><strong>30</strong></td><td style="text-align:center">30%</td></tr>
+              <tr style="background:#e8f4fd;font-weight:700"><td colspan="6" style="text-align:right">Total</td><td style="text-align:center">100</td><td style="text-align:center">100%</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="jsu-panel" id="jsu-fe">
+        <div class="card">
+          <div class="card-title">📝 JSU — Final Examination (PA) | Total: 50%</div>
+          <div class="tbl-wrap">
+            <table>
+              <tr>
+                <th rowspan="2">Chapter</th><th rowspan="2">Topic</th><th rowspan="2">CO</th>
+                <th colspan="3" style="text-align:center;background:#d4e9fa">Cognitive Level (Bloom's)</th>
+                <th rowspan="2">Marks</th><th rowspan="2">%</th>
+              </tr>
+              <tr>
+                <th style="background:#e0f0fa">C1–C2 (Knowledge)</th>
+                <th style="background:#e0f0fa">C3–C4 (Application)</th>
+                <th style="background:#e0f0fa">C5–C6 (Evaluation)</th>
+              </tr>
+              <tr><td>Chapter 3</td><td>Influence Line Method</td><td>CO5</td><td style="text-align:center">5</td><td style="text-align:center">15</td><td style="text-align:center">5</td><td style="text-align:center"><strong>25</strong></td><td style="text-align:center">25%</td></tr>
+              <tr><td>Chapter 4</td><td>Analysis of Statically Determinate Trusses</td><td>CO4</td><td style="text-align:center">5</td><td style="text-align:center">20</td><td style="text-align:center">—</td><td style="text-align:center"><strong>25</strong></td><td style="text-align:center">25%</td></tr>
+              <tr><td>Chapter 5</td><td>Displacement of Determinate Trusses</td><td>CO4</td><td style="text-align:center">5</td><td style="text-align:center">20</td><td style="text-align:center">—</td><td style="text-align:center"><strong>25</strong></td><td style="text-align:center">25%</td></tr>
+              <tr><td>Chapter 6</td><td>Analysis of Statically Indeterminate Trusses</td><td>CO4</td><td style="text-align:center">5</td><td style="text-align:center">15</td><td style="text-align:center">5</td><td style="text-align:center"><strong>25</strong></td><td style="text-align:center">25%</td></tr>
+              <tr style="background:#e8f4fd;font-weight:700"><td colspan="6" style="text-align:right">Total</td><td style="text-align:center">100</td><td style="text-align:center">100%</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE 5: ASSESSMENT ===== -->
+    <div class="page" id="page-marks">
+      <div class="page-title">📝 Assessment</div>
+
+      <!-- FOLDER TABS -->
+      <div class="assess-tabs" id="assess-tabs">
+        <div class="assess-tab active" onclick="switchAssess('marks')" id="atab-marks">📊 Marks</div>
+        <div class="assess-tab" onclick="switchAssess('t1')" id="atab-t1">📁 Test 1</div>
+        <div class="assess-tab" onclick="switchAssess('t2')" id="atab-t2">📁 Test 2</div>
+        <div class="assess-tab" onclick="switchAssess('ca1')" id="atab-ca1">📁 Case Analysis 1</div>
+        <div class="assess-tab" onclick="switchAssess('ca2')" id="atab-ca2">📁 Case Analysis 2</div>
+        <div class="assess-tab" onclick="switchAssess('fe')" id="atab-fe">📁 Final Exam</div>
+      </div>
+
+      <!-- ── PANEL: MARKS ── -->
+      <div class="assess-panel active" id="apanel-marks">
+        <!-- LECTURER VIEW -->
+        <div id="marks-lecturer-view">
+          <div class="stat-row" id="marks-stats"></div>
+          <div class="card">
+            <div class="card-title">📊 Student Marks — PB (50%) + PA (50%)</div>
+            <div class="tbl-wrap">
+              <table id="marks-table"></table>
+            </div>
+          </div>
+          <div class="card lecturer-only" id="edit-marks-card">
+            <div class="card-title">✏️ Edit Student Marks</div>
+            <div class="alert alert-info" style="margin-bottom:10px">Enter marks out of 100 for PB and PA. Final total = (PB × 50%) + (PA × 50%).</div>
+            <div class="tbl-wrap">
+              <table id="edit-marks-table"></table>
+            </div>
+            <div style="margin-top:14px">
+              <button class="btn btn-primary" onclick="saveMarks()">💾 Save Marks</button>
+            </div>
+          </div>
+        </div>
+        <!-- STUDENT VIEW: own marks only -->
+        <div id="marks-student-view" style="display:none;">
+          <div class="alert alert-info" id="student-marks-alert">Select your name from the top-right to view your marks.</div>
+          <div id="student-marks-content"></div>
+        </div>
+      </div>
+
+      <!-- ── PANEL: TEST 1 ── -->
+      <div class="assess-panel" id="apanel-t1">
+        <div class="card">
+          <div class="card-title">📁 Test 1 — Files &amp; Materials</div>
+          <div class="alert alert-info" style="margin-bottom:12px">
+            CO: <strong>CO1, CO2</strong> &nbsp;|&nbsp; Chapter 1 &amp; 2 &nbsp;|&nbsp; Weight: part of PB (50%)
+          </div>
+          <!-- Question Paper — visible to all -->
+          <div style="margin-bottom:14px;">
+            <div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:8px;">📄 Question Paper</div>
+            <div class="file-list" id="files-t1-question"></div>
+            <div class="lecturer-only" style="margin-top:6px;">
+              <div class="form-row">
+                <input type="text" id="lbl-t1-question" placeholder="Label (e.g. Test 1 — Question Paper)" style="width:260px">
+                <input type="text" id="url-t1-question" placeholder="URL or file path" style="width:240px">
+                <button class="btn btn-teal btn-sm" onclick="addAssessFile('t1','question')">+ Add</button>
+              </div>
+            </div>
+          </div>
+          <!-- Marking Scheme — Lecturer only -->
+          <div class="lecturer-only" style="margin-bottom:14px;">
+            <div style="font-size:13px;font-weight:600;color:var(--warning);margin-bottom:8px;">🔒 Marking Scheme <span style="font-size:11px;font-weight:400;">(Lecturer only)</span></div>
+            <div class="file-list" id="files-t1-scheme"></div>
+            <div style="margin-top:6px;">
+              <div class="form-row">
+                <input type="text" id="lbl-t1-scheme" placeholder="Label (e.g. Test 1 — Marking Scheme)" style="width:260px">
+                <input type="text" id="url-t1-scheme" placeholder="URL or file path" style="width:240px">
+                <button class="btn btn-teal btn-sm" onclick="addAssessFile('t1','scheme')">+ Add</button>
+              </div>
+            </div>
+          </div>
+          <!-- Student Submission -->
+          <div>
+            <div style="font-size:13px;font-weight:600;color:var(--accent2);margin-bottom:8px;">📤 Student Submissions</div>
+            <div id="subs-t1-lecturer" class="lecturer-only"></div>
+            <div id="subs-t1-student" class="student-only" style="display:none;"></div>
+            <div class="lecturer-only" style="margin-top:8px;">
+              <div class="form-row">
+                <select id="sub-student-t1" style="width:200px"></select>
+                <input type="text" id="sub-lbl-t1" placeholder="Submission label (e.g. Ahmad — Test 1)" style="width:240px">
+                <input type="text" id="sub-url-t1" placeholder="URL or file path" style="width:240px">
+                <button class="btn btn-primary btn-sm" onclick="addSubmission('t1')">+ Add Submission</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PANEL: TEST 2 ── -->
+      <div class="assess-panel" id="apanel-t2">
+        <div class="card">
+          <div class="card-title">📁 Test 2 — Files &amp; Materials</div>
+          <div class="alert alert-info" style="margin-bottom:12px">
+            CO: <strong>CO1, CO2</strong> &nbsp;|&nbsp; Chapter 1 &amp; 2 &nbsp;|&nbsp; Weight: part of PB (50%)
+          </div>
+          <div style="margin-bottom:14px;">
+            <div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:8px;">📄 Question Paper</div>
+            <div class="file-list" id="files-t2-question"></div>
+            <div class="lecturer-only" style="margin-top:6px;">
+              <div class="form-row">
+                <input type="text" id="lbl-t2-question" placeholder="Label" style="width:260px">
+                <input type="text" id="url-t2-question" placeholder="URL or file path" style="width:240px">
+                <button class="btn btn-teal btn-sm" onclick="addAssessFile('t2','question')">+ Add</button>
+              </div>
+            </div>
+          </div>
+          <div class="lecturer-only" style="margin-bottom:14px;">
+            <div style="font-size:13px;font-weight:600;color:var(--warning);margin-bottom:8px;">🔒 Marking Scheme <span style="font-size:11px;font-weight:400;">(Lecturer only)</span></div>
+            <div class="file-list" id="files-t2-scheme"></div>
+            <div style="margin-top:6px;">
+              <div class="form-row">
+                <input type="text" id="lbl-t2-scheme" placeholder="Label" style="width:260px">
+                <input type="text" id="url-t2-scheme" placeholder="URL or file path" style="width:240px">
+                <button class="btn btn-teal btn-sm" onclick="addAssessFile('t2','scheme')">+ Add</button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:13px;font-weight:600;color:var(--accent2);margin-bottom:8px;">📤 Student Submissions</div>
+            <div id="subs-t2-lecturer" class="lecturer-only"></div>
+            <div id="subs-t2-student" class="student-only" style="display:none;"></div>
+            <div class="lecturer-only" style="margin-top:8px;">
+              <div class="form-row">
+                <select id="sub-student-t2" style="width:200px"></select>
+                <input type="text" id="sub-lbl-t2" placeholder="Submission label" style="width:240px">
+                <input type="text" id="sub-url-t2" placeholder="URL or file path" style="width:240px">
+                <button class="btn btn-primary btn-sm" onclick="addSubmission('t2')">+ Add Submission</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PANEL: CASE ANALYSIS 1 ── -->
+      <div class="assess-panel" id="apanel-ca1">
+        <div class="card">
+          <div class="card-title">📁 Case Analysis 1 — Files &amp; Materials</div>
+          <div class="alert alert-info" style="margin-bottom:12px">
+            CO: <strong>CO2</strong> &nbsp;|&nbsp; Chapter 1 &nbsp;|&nbsp; Weight: part of PB (50%)
+          </div>
+          <div style="margin-bottom:14px;">
+            <div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:8px;">📄 Task Sheet / Question</div>
+            <div class="file-list" id="files-ca1-question"></div>
+            <div class="lecturer-only" style="margin-top:6px;">
+              <div class="form-row">
+                <input type="text" id="lbl-ca1-question" placeholder="Label" style="width:260px">
+                <input type="text" id="url-ca1-question" placeholder="URL or file path" style="width:240px">
+                <button class="btn btn-teal btn-sm" onclick="addAssessFile('ca1','question')">+ Add</button>
+              </div>
+            </div>
+          </div>
+          <div class="lecturer-only" style="margin-bottom:14px;">
+            <div style="font-size:13px;font-weight:600;color:var(--warning);margin-bottom:8px;">🔒 Marking Scheme <span style="font-size:11px;font-weight:400;">(Lecturer only)</span></div>
+            <div class="file-list" id="files-ca1-scheme"></div>
+            <div style="margin-top:6px;">
+              <div class="form-row">
+                <input type="text" id="lbl-ca1-scheme" placeholder="Label" style="width:260px">
+                <input type="text" id="url-ca1-scheme" placeholder="URL or file path" style="width:240px">
+                <button class="btn btn-teal btn-sm" onclick="addAssessFile('ca1','scheme')">+ Add</button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:13px;font-weight:600;color:var(--accent2);margin-bottom:8px;">📤 Student Submissions</div>
+            <div id="subs-ca1-lecturer" class="lecturer-only"></div>
+            <div id="subs-ca1-student" class="student-only" style="display:none;"></div>
+            <div class="lecturer-only" style="margin-top:8px;">
+              <div class="form-row">
+                <select id="sub-student-ca1" style="width:200px"></select>
+                <input type="text" id="sub-lbl-ca1" placeholder="Submission label" style="width:240px">
+                <input type="text" id="sub-url-ca1" placeholder="URL or file path" style="width:240px">
+                <button class="btn btn-primary btn-sm" onclick="addSubmission('ca1')">+ Add Submission</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PANEL: CASE ANALYSIS 2 ── -->
+      <div class="assess-panel" id="apanel-ca2">
+        <div class="card">
+          <div class="card-title">📁 Case Analysis 2 — Files &amp; Materials</div>
+          <div class="alert alert-info" style="margin-bottom:12px">
+            CO: <strong>CO3</strong> &nbsp;|&nbsp; Chapter 2 &nbsp;|&nbsp; Weight: part of PB (50%)
+          </div>
+          <div style="margin-bottom:14px;">
+            <div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:8px;">📄 Task Sheet / Question</div>
+            <div class="file-list" id="files-ca2-question"></div>
+            <div class="lecturer-only" style="margin-top:6px;">
+              <div class="form-row">
+                <input type="text" id="lbl-ca2-question" placeholder="Label" style="width:260px">
+                <input type="text" id="url-ca2-question" placeholder="URL or file path" style="width:240px">
+                <button class="btn btn-teal btn-sm" onclick="addAssessFile('ca2','question')">+ Add</button>
+              </div>
+            </div>
+          </div>
+          <div class="lecturer-only" style="margin-bottom:14px;">
+            <div style="font-size:13px;font-weight:600;color:var(--warning);margin-bottom:8px;">🔒 Marking Scheme <span style="font-size:11px;font-weight:400;">(Lecturer only)</span></div>
+            <div class="file-list" id="files-ca2-scheme"></div>
+            <div style="margin-top:6px;">
+              <div class="form-row">
+                <input type="text" id="lbl-ca2-scheme" placeholder="Label" style="width:260px">
+                <input type="text" id="url-ca2-scheme" placeholder="URL or file path" style="width:240px">
+                <button class="btn btn-teal btn-sm" onclick="addAssessFile('ca2','scheme')">+ Add</button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:13px;font-weight:600;color:var(--accent2);margin-bottom:8px;">📤 Student Submissions</div>
+            <div id="subs-ca2-lecturer" class="lecturer-only"></div>
+            <div id="subs-ca2-student" class="student-only" style="display:none;"></div>
+            <div class="lecturer-only" style="margin-top:8px;">
+              <div class="form-row">
+                <select id="sub-student-ca2" style="width:200px"></select>
+                <input type="text" id="sub-lbl-ca2" placeholder="Submission label" style="width:240px">
+                <input type="text" id="sub-url-ca2" placeholder="URL or file path" style="width:240px">
+                <button class="btn btn-primary btn-sm" onclick="addSubmission('ca2')">+ Add Submission</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PANEL: FINAL EXAM ── -->
+      <div class="assess-panel" id="apanel-fe">
+        <div class="card">
+          <div class="card-title">📁 Final Examination — Files &amp; Materials</div>
+          <div class="alert alert-info" style="margin-bottom:12px">
+            CO: <strong>CO4, CO5</strong> &nbsp;|&nbsp; Chapter 3–6 &nbsp;|&nbsp; Weight: PA (50%)
+          </div>
+          <div style="margin-bottom:14px;">
+            <div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:8px;">📄 Question Paper</div>
+            <div class="file-list" id="files-fe-question"></div>
+            <div class="lecturer-only" style="margin-top:6px;">
+              <div class="form-row">
+                <input type="text" id="lbl-fe-question" placeholder="Label" style="width:260px">
+                <input type="text" id="url-fe-question" placeholder="URL or file path" style="width:240px">
+                <button class="btn btn-teal btn-sm" onclick="addAssessFile('fe','question')">+ Add</button>
+              </div>
+            </div>
+          </div>
+          <div class="lecturer-only" style="margin-bottom:14px;">
+            <div style="font-size:13px;font-weight:600;color:var(--warning);margin-bottom:8px;">🔒 Marking Scheme <span style="font-size:11px;font-weight:400;">(Lecturer only)</span></div>
+            <div class="file-list" id="files-fe-scheme"></div>
+            <div style="margin-top:6px;">
+              <div class="form-row">
+                <input type="text" id="lbl-fe-scheme" placeholder="Label" style="width:260px">
+                <input type="text" id="url-fe-scheme" placeholder="URL or file path" style="width:240px">
+                <button class="btn btn-teal btn-sm" onclick="addAssessFile('fe','scheme')">+ Add</button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:13px;font-weight:600;color:var(--accent2);margin-bottom:8px;">📤 Student Submissions / Answer Scripts</div>
+            <div id="subs-fe-lecturer" class="lecturer-only"></div>
+            <div id="subs-fe-student" class="student-only" style="display:none;"></div>
+            <div class="lecturer-only" style="margin-top:8px;">
+              <div class="form-row">
+                <select id="sub-student-fe" style="width:200px"></select>
+                <input type="text" id="sub-lbl-fe" placeholder="Submission label" style="width:240px">
+                <input type="text" id="sub-url-fe" placeholder="URL or file path" style="width:240px">
+                <button class="btn btn-primary btn-sm" onclick="addSubmission('fe')">+ Add Submission</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE 6: ANALYSIS ===== -->
+    <div class="page" id="page-analysis">
+      <div class="page-title">📊 Analysis &amp; Results</div>
+      <div class="stat-row" id="analysis-stats"></div>
+      <div class="card">
+        <div class="card-title">📈 Grade Distribution</div>
+        <div id="grade-chart" style="padding:10px 0;"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">🎯 CO Achievement vs Target (50%)</div>
+        <div id="co-analysis-chart" style="padding:10px 0;"></div>
+      </div>
+      <div class="card lecturer-only" id="cqi-card">
+        <div class="card-title">💡 CQI Recommendations</div>
+        <div id="cqi-content"></div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE 7: STUDENTS ===== -->
+    <div class="page" id="page-students">
+      <div class="page-title">👥 Student Registration</div>
+
+      <div class="assess-tabs">
+        <div class="assess-tab active" onclick="switchStudentTab('register')" id="stab-register">📝 Self-Registration</div>
+        <div class="assess-tab" onclick="switchStudentTab('section')" id="stab-section">🏫 Manage by Section</div>
+        <div class="assess-tab" onclick="switchStudentTab('list')" id="stab-list">📋 Student List</div>
+      </div>
+
+      <!-- ── TAB: SELF-REGISTRATION ── -->
+      <div class="assess-panel active" id="spanel-register">
+        <div class="card">
+          <div class="card-title">📝 Student Self-Registration</div>
+          <div class="alert alert-info" style="margin-bottom:16px">Students can register directly by filling in this form. After registration, your account will appear in the system for lecturer approval.</div>
+          <div style="max-width:480px;">
+            <div style="margin-bottom:12px;">
+              <label style="display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px;">Student ID <span style="color:#c0392b">*</span></label>
+              <input type="text" id="reg-id" placeholder="e.g. 23DKA01011" style="width:100%">
+            </div>
+            <div style="margin-bottom:12px;">
+              <label style="display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px;">Full Name <span style="color:#c0392b">*</span></label>
+              <input type="text" id="reg-name" placeholder="e.g. Muhammad Ali bin Ahmad" style="width:100%">
+            </div>
+            <div style="margin-bottom:12px;">
+              <label style="display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px;">Section / Class</label>
+              <input type="text" id="reg-section" placeholder="e.g. DCC4A" style="width:100%">
+            </div>
+            <div style="margin-bottom:16px;">
+              <label style="display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px;">Email <span style="color:#aaa;font-weight:400">(optional)</span></label>
+              <input type="text" id="reg-email" placeholder="e.g. student@puo.edu.my" style="width:100%">
+            </div>
+            <button class="btn btn-teal" onclick="selfRegister()" style="width:100%">✅ Register Now</button>
+            <div id="reg-feedback" style="margin-top:10px;"></div>
+          </div>
+        </div>
+        <!-- Pending approvals — Lecturer sees this -->
+        <div class="card">
+          <div class="card-title">⏳ Pending Approvals</div>
+          <div id="pending-list"></div>
+        </div>
+      </div>
+
+      <!-- ── TAB: MANAGE BY SECTION ── -->
+      <div class="assess-panel" id="spanel-section">
+        <div class="card">
+          <div class="card-title">🏫 Register Students by Section</div>
+          <div class="alert alert-info" style="margin-bottom:14px">Add multiple students at once by section. Enter one student per row in format: <strong>StudentID | Full Name | Section</strong></div>
+          <div style="margin-bottom:10px;">
+            <label style="font-size:13px;font-weight:600;color:var(--muted);">Section Name</label>
+            <div class="form-row" style="margin-top:6px;">
+              <input type="text" id="bulk-section" placeholder="e.g. DCC4A" style="width:160px">
+            </div>
+          </div>
+          <div style="margin-bottom:10px;">
+            <label style="font-size:13px;font-weight:600;color:var(--muted);">Student Data <span style="font-size:11px;font-weight:400">(one per line: ID | Name)</span></label>
+            <textarea id="bulk-data" rows="8" placeholder="23DKA01011 | Ahmad Zikri bin Hamid&#10;23DKA01012 | Nurul Hafiza binti Yusof&#10;23DKA01013 | Khairul Anwar bin Rashid" style="width:100%;margin-top:6px;padding:10px;border:1.5px solid var(--border);border-radius:6px;font-size:13px;font-family:inherit;resize:vertical;"></textarea>
+          </div>
+          <button class="btn btn-primary" onclick="bulkRegister()">➕ Add All to Section</button>
+          <div id="bulk-feedback" style="margin-top:10px;"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">📂 Sections Overview</div>
+          <div id="sections-overview"></div>
+        </div>
+      </div>
+
+      <!-- ── TAB: STUDENT LIST ── -->
+      <div class="assess-panel" id="spanel-list">
+        <div class="stat-row" id="student-list-stats"></div>
+        <div class="card">
+          <div class="card-title">📋 All Registered Students</div>
+          <div class="form-row" style="margin-bottom:12px;">
+            <input type="text" id="search-student" placeholder="🔍 Search by name or ID..." style="width:280px" oninput="renderStudentList()">
+            <select id="filter-section" style="width:160px" onchange="renderStudentList()">
+              <option value="">All Sections</option>
+            </select>
+            <select id="filter-status" style="width:160px" onchange="renderStudentList()">
+              <option value="">All Status</option>
+              <option value="approved">Approved</option>
+              <option value="pending">Pending</option>
+            </select>
+          </div>
+          <div class="tbl-wrap">
+            <table id="student-list-table"></table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ===================== DATA =====================
+const CHAPTERS = [
+  { title: "Moment Distribution Method (Beams)", co: "CO1, CO2" },
+  { title: "Moment Distribution Method (Non-Sway Portal Frame)", co: "CO1, CO3" },
+  { title: "Influence Line Method", co: "CO5" },
+  { title: "Analysis of Statically Determinate Trusses", co: "CO4" },
+  { title: "Displacement of Determinate Trusses", co: "CO4" },
+  { title: "Analysis of Statically Indeterminate Trusses", co: "CO4" },
+];
+
+const SEED_STUDENTS = [
+  { id: "23DKA01001", name: "Ahmad Faris bin Zulkifli",   section: "DCC4A", email: "", status: "approved" },
+  { id: "23DKA01002", name: "Nurul Aina binti Hassan",     section: "DCC4A", email: "", status: "approved" },
+  { id: "23DKA01003", name: "Muhammad Haziq bin Idris",    section: "DCC4A", email: "", status: "approved" },
+  { id: "23DKA01004", name: "Siti Nabilah binti Ramli",    section: "DCC4A", email: "", status: "approved" },
+  { id: "23DKA01005", name: "Amirul Haikal bin Aziz",      section: "DCC4A", email: "", status: "approved" },
+  { id: "23DKA01006", name: "Farah Diyana binti Osman",    section: "DCC4B", email: "", status: "approved" },
+  { id: "23DKA01007", name: "Luqmanul Hakim bin Yusof",    section: "DCC4B", email: "", status: "approved" },
+  { id: "23DKA01008", name: "Nur Syafiqah binti Kamal",    section: "DCC4B", email: "", status: "approved" },
+  { id: "23DKA01009", name: "Hafizuddin bin Mohd Noor",    section: "DCC4B", email: "", status: "approved" },
+  { id: "23DKA01010", name: "Zulaikha binti Abd Rahman",   section: "DCC4B", email: "", status: "approved" },
+];
+
+const SEED_MARKS = [
+  { pb: 72, pa: 68 },
+  { pb: 85, pa: 80 },
+  { pb: 60, pa: 55 },
+  { pb: 90, pa: 88 },
+  { pb: 45, pa: 50 },
+  { pb: 78, pa: 74 },
+  { pb: 55, pa: 48 },
+  { pb: 82, pa: 79 },
+  { pb: 68, pa: 62 },
+  { pb: 95, pa: 92 },
+];
+
+const ASSESS_FOLDERS = ['t1','t2','ca1','ca2','fe'];
+
+// ===================== STATE =====================
+let role = 'lecturer';
+let currentStudentIdx = null;
+// Dynamic students — loaded from localStorage, seeded if empty
+let STUDENTS    = JSON.parse(localStorage.getItem('dcc_students')    || 'null') || SEED_STUDENTS.map(s=>({...s}));
+let marks       = JSON.parse(localStorage.getItem('dcc_marks')       || 'null') || SEED_MARKS.map(m=>({...m}));
+let notes       = JSON.parse(localStorage.getItem('dcc_notes')       || '[]');
+let lecName     = localStorage.getItem('dcc_lec_name')               || '[Lecturer Name]';
+let assessFiles = JSON.parse(localStorage.getItem('dcc_afiles')      || '{}');
+let submissions = JSON.parse(localStorage.getItem('dcc_subs')        || '{}');
+
+function saveStudents() { localStorage.setItem('dcc_students', JSON.stringify(STUDENTS)); }
+
+// ===================== ROLE =====================
+function setRole(r) {
+  role = r;
+  document.getElementById('btn-lecturer').classList.toggle('active', r === 'lecturer');
+  document.getElementById('btn-student').classList.toggle('active', r === 'student');
+
+  document.querySelectorAll('.lecturer-only').forEach(el => {
+    el.style.display = r === 'lecturer' ? '' : 'none';
+  });
+  document.querySelectorAll('.student-only').forEach(el => {
+    el.style.display = r === 'student' ? '' : 'none';
+  });
+  // JSU nav
+  document.getElementById('nav-jsu').style.display = r === 'lecturer' ? 'flex' : 'none';
+  // Student selector
+  document.getElementById('student-select-wrap').classList.toggle('visible', r === 'student');
+
+  // Switch marks view
+  document.getElementById('marks-lecturer-view').style.display = r === 'lecturer' ? '' : 'none';
+  document.getElementById('marks-student-view').style.display  = r === 'student'  ? '' : 'none';
+
+  if (r === 'student' && document.getElementById('page-jsu').classList.contains('active')) {
+    showPage('page-info');
+  }
+  renderAllSubmissions();
+  if (r === 'student') renderStudentMarks();
+}
+
+// ===================== STUDENT LOGIN =====================
+function populateStudentSelect() {
+  const sel = document.getElementById('student-login-select');
+  sel.innerHTML = '<option value="">— Select Student —</option>';
+  STUDENTS.forEach((s, i) => {
+    sel.innerHTML += `<option value="${i}">${s.id} — ${s.name}</option>`;
+  });
+  // Also populate sub-student selects
+  ASSESS_FOLDERS.forEach(f => {
+    const subSel = document.getElementById('sub-student-' + f);
+    if (!subSel) return;
+    subSel.innerHTML = '<option value="">— Select Student —</option>';
+    STUDENTS.forEach((s, i) => {
+      subSel.innerHTML += `<option value="${i}">${s.name}</option>`;
+    });
+  });
+}
+
+function setStudentLogin() {
+  const val = document.getElementById('student-login-select').value;
+  currentStudentIdx = val === '' ? null : +val;
+  renderStudentMarks();
+  renderAllSubmissions();
+}
+
+// ===================== NAVIGATION =====================
+function showPage(pageId) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById(pageId).classList.add('active');
+  const navMap = {
+    'page-info':'nav-info','page-co':'nav-co','page-notes':'nav-notes',
+    'page-jsu':'nav-jsu','page-students':'nav-students',
+    'page-marks':'nav-marks','page-analysis':'nav-analysis'
+  };
+  if (navMap[pageId]) document.getElementById(navMap[pageId]).classList.add('active');
+  if (pageId === 'page-marks')    { renderMarksTable(); renderAllAssessFiles(); renderAllSubmissions(); }
+  if (pageId === 'page-analysis') renderAnalysis();
+  if (pageId === 'page-notes')    renderNotes();
+  if (pageId === 'page-co')       renderCOChart();
+  if (pageId === 'page-students') { renderStudentList(); renderPendingList(); renderSectionsOverview(); }
+}
+
+// ===================== ASSESS TAB SWITCH =====================
+function switchAssess(id) {
+  document.querySelectorAll('.assess-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.assess-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('atab-' + id).classList.add('active');
+  document.getElementById('apanel-' + id).classList.add('active');
+}
+
+// ===================== GRADE LOGIC =====================
+function getGrade(total) {
+  if (total >= 85) return 'A+';
+  if (total >= 80) return 'A';
+  if (total >= 75) return 'A-';
+  if (total >= 70) return 'B+';
+  if (total >= 65) return 'B';
+  if (total >= 60) return 'B-';
+  if (total >= 55) return 'C+';
+  if (total >= 50) return 'C';
+  if (total >= 45) return 'C-';
+  if (total >= 40) return 'D';
+  return 'F';
+}
+function gradeClass(g) {
+  if (g.startsWith('A')) return 'grade-A';
+  if (g.startsWith('B')) return 'grade-B';
+  if (g.startsWith('C')) return 'grade-C';
+  if (g === 'D') return 'grade-D';
+  return 'grade-F';
+}
+function statusBadge(g) {
+  return g === 'F' ? '<span class="badge badge-red">FAIL</span>' : '<span class="badge badge-green">PASS</span>';
+}
+
+// ===================== MARKS TABLE (LECTURER) =====================
+function renderMarksTable() {
+  const tbl = document.getElementById('marks-table');
+  const editTbl = document.getElementById('edit-marks-table');
+  const totals = marks.map(m => +(m.pb * 0.5 + m.pa * 0.5).toFixed(1));
+  const passing = totals.filter(t => t >= 40).length;
+  const avg = (totals.reduce((a,b)=>a+b,0)/totals.length).toFixed(1);
+  const highest = Math.max(...totals);
+  const lowest  = Math.min(...totals);
+
+  document.getElementById('marks-stats').innerHTML = `
+    <div class="stat-card"><div class="stat-val">${avg}</div><div class="stat-label">Class Average</div></div>
+    <div class="stat-card teal"><div class="stat-val">${highest}</div><div class="stat-label">Highest Mark</div></div>
+    <div class="stat-card orange"><div class="stat-val">${lowest}</div><div class="stat-label">Lowest Mark</div></div>
+    <div class="stat-card"><div class="stat-val">${passing}/10</div><div class="stat-label">Pass Rate</div></div>
+  `;
+
+  let rows = `<tr><th>#</th><th>Student ID</th><th>Name</th>
+    <th>PB (/100)</th><th>PA (/100)</th><th>Total (/100)</th><th>Grade</th><th>Status</th></tr>`;
+  STUDENTS.forEach((s, i) => {
+    const total = totals[i];
+    const grade = getGrade(total);
+    rows += `<tr>
+      <td>${i+1}</td><td>${s.id}</td><td>${s.name}</td>
+      <td style="text-align:center">${marks[i].pb}</td>
+      <td style="text-align:center">${marks[i].pa}</td>
+      <td style="text-align:center"><strong>${total}</strong></td>
+      <td style="text-align:center"><span class="${gradeClass(grade)}">${grade}</span></td>
+      <td style="text-align:center">${statusBadge(grade)}</td>
+    </tr>`;
+  });
+  tbl.innerHTML = rows;
+
+  let editRows = `<tr><th>#</th><th>Student ID</th><th>Name</th><th>PB Mark (/100)</th><th>PA Mark (/100)</th></tr>`;
+  STUDENTS.forEach((s, i) => {
+    editRows += `<tr>
+      <td>${i+1}</td><td>${s.id}</td><td>${s.name}</td>
+      <td><input class="mark-input" type="number" min="0" max="100" id="pb-${i}" value="${marks[i].pb}"></td>
+      <td><input class="mark-input" type="number" min="0" max="100" id="pa-${i}" value="${marks[i].pa}"></td>
+    </tr>`;
+  });
+  editTbl.innerHTML = editRows;
+}
+
+function saveMarks() {
+  STUDENTS.forEach((_, i) => {
+    const pb = Math.min(100, Math.max(0, +document.getElementById('pb-'+i).value || 0));
+    const pa = Math.min(100, Math.max(0, +document.getElementById('pa-'+i).value || 0));
+    marks[i] = { pb, pa };
+  });
+  localStorage.setItem('dcc_marks', JSON.stringify(marks));
+  renderMarksTable();
+  renderAnalysis();
+  alert('Marks saved successfully!');
+}
+
+// ===================== MARKS VIEW (STUDENT) =====================
+function renderStudentMarks() {
+  const alert  = document.getElementById('student-marks-alert');
+  const content = document.getElementById('student-marks-content');
+  if (currentStudentIdx === null) {
+    alert.style.display = '';
+    alert.textContent = 'Select your name from the top bar to view your marks.';
+    content.innerHTML = '';
+    return;
+  }
+  alert.style.display = 'none';
+  const s = STUDENTS[currentStudentIdx];
+  const m = marks[currentStudentIdx];
+  const total = +(m.pb * 0.5 + m.pa * 0.5).toFixed(1);
+  const grade = getGrade(total);
+  content.innerHTML = `
+    <div class="my-sub-card">
+      <div class="ms-title">📊 My Assessment Results — ${s.name}</div>
+      <div class="my-sub-row"><span class="ms-label">Student ID</span><span class="ms-val">${s.id}</span></div>
+      <div class="my-sub-row"><span class="ms-label">Continuous Assessment (PB)</span><span class="ms-val">${m.pb} / 100</span></div>
+      <div class="my-sub-row"><span class="ms-label">Final Examination (PA)</span><span class="ms-val">${m.pa} / 100</span></div>
+      <div class="my-sub-row"><span class="ms-label">Total Mark</span><span class="ms-val" style="font-size:18px;">${total} / 100</span></div>
+      <div class="my-sub-row"><span class="ms-label">Grade</span><span class="ms-val"><span class="${gradeClass(grade)}" style="font-size:18px;">${grade}</span></span></div>
+      <div class="my-sub-row"><span class="ms-label">Status</span><span class="ms-val">${statusBadge(grade)}</span></div>
+    </div>`;
+}
+
+// ===================== ASSESS FILES =====================
+function saveAssessFiles() { localStorage.setItem('dcc_afiles', JSON.stringify(assessFiles)); }
+
+function addAssessFile(folder, type) {
+  const lbl = document.getElementById('lbl-'+folder+'-'+type).value.trim();
+  const url  = document.getElementById('url-'+folder+'-'+type).value.trim();
+  if (!lbl || !url) { alert('Please fill in both label and URL.'); return; }
+  const key  = folder + '-' + type;
+  if (!assessFiles[key]) assessFiles[key] = [];
+  assessFiles[key].push({ lbl, url });
+  saveAssessFiles();
+  document.getElementById('lbl-'+folder+'-'+type).value = '';
+  document.getElementById('url-'+folder+'-'+type).value = '';
+  renderAssessFiles(folder, type);
+}
+
+function deleteAssessFile(folder, type, idx) {
+  const key = folder + '-' + type;
+  assessFiles[key].splice(idx, 1);
+  saveAssessFiles();
+  renderAssessFiles(folder, type);
+}
+
+function renderAssessFiles(folder, type) {
+  const key = folder + '-' + type;
+  const el  = document.getElementById('files-'+folder+'-'+type);
+  if (!el) return;
+  const list = assessFiles[key] || [];
+  if (list.length === 0) {
+    el.innerHTML = `<div class="file-empty">No files added yet.</div>`;
+    return;
+  }
+  el.innerHTML = list.map((f, i) => `
+    <div class="file-row">
+      <span class="file-icon">${type === 'scheme' ? '🔒' : '📄'}</span>
+      <span class="file-name"><a href="${f.url}" target="_blank">${f.lbl}</a></span>
+      ${type === 'scheme' ? '<span class="file-locked">Lecturer only</span>' : ''}
+      ${role === 'lecturer' ? `<button class="file-del" onclick="deleteAssessFile('${folder}','${type}',${i})" title="Delete">✕</button>` : ''}
+    </div>`).join('');
+}
+
+function renderAllAssessFiles() {
+  const types = ['question', 'scheme'];
+  ASSESS_FOLDERS.forEach(f => types.forEach(t => renderAssessFiles(f, t)));
+}
+
+// ===================== SUBMISSIONS =====================
+function saveSubmissions() { localStorage.setItem('dcc_subs', JSON.stringify(submissions)); }
+
+function addSubmission(folder) {
+  const selEl = document.getElementById('sub-student-' + folder);
+  const lbl   = document.getElementById('sub-lbl-' + folder).value.trim();
+  const url   = document.getElementById('sub-url-' + folder).value.trim();
+  const sidx  = selEl.value;
+  if (sidx === '' || !lbl || !url) { alert('Please fill in all fields.'); return; }
+  if (!submissions[folder]) submissions[folder] = [];
+  submissions[folder].push({ studentIdx: +sidx, label: lbl, url });
+  saveSubmissions();
+  document.getElementById('sub-lbl-' + folder).value = '';
+  document.getElementById('sub-url-' + folder).value = '';
+  selEl.value = '';
+  renderSubmissions(folder);
+}
+
+function deleteSubmission(folder, idx) {
+  submissions[folder].splice(idx, 1);
+  saveSubmissions();
+  renderSubmissions(folder);
+}
+
+function renderSubmissions(folder) {
+  const list = submissions[folder] || [];
+
+  // ── LECTURER: sees ALL submissions ──
+  const lecEl = document.getElementById('subs-' + folder + '-lecturer');
+  if (lecEl) {
+    if (list.length === 0) {
+      lecEl.innerHTML = `<div class="file-empty">No submissions recorded yet.</div>`;
+    } else {
+      lecEl.innerHTML = list.map((sub, i) => {
+        const s = STUDENTS[sub.studentIdx];
+        return `<div class="sub-row">
+          <span class="file-icon">📤</span>
+          <span class="sub-name">${s ? s.name : 'Unknown'} <span style="font-size:11px;color:var(--muted);">(${s ? s.id : ''})</span></span>
+          <a href="${sub.url}" target="_blank" style="font-size:12px;color:var(--accent);">📎 ${sub.label}</a>
+          <button class="file-del" onclick="deleteSubmission('${folder}',${i})" title="Remove">✕</button>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  // ── STUDENT: sees ONLY their own submission ──
+  const stuEl = document.getElementById('subs-' + folder + '-student');
+  if (stuEl) {
+    if (currentStudentIdx === null) {
+      stuEl.innerHTML = `<div class="file-empty">Select your name from the top bar to see your submission.</div>`;
+    } else {
+      const mine = list.filter(sub => sub.studentIdx === currentStudentIdx);
+      if (mine.length === 0) {
+        stuEl.innerHTML = `<div class="file-empty">No submission recorded for you yet.</div>`;
+      } else {
+        stuEl.innerHTML = mine.map(sub => `
+          <div class="sub-row">
+            <span class="file-icon">📤</span>
+            <span class="sub-name">My Submission</span>
+            <a href="${sub.url}" target="_blank" style="font-size:12px;color:var(--accent);">📎 ${sub.label}</a>
+          </div>`).join('');
+      }
+    }
+  }
+}
+
+function renderAllSubmissions() {
+  ASSESS_FOLDERS.forEach(f => renderSubmissions(f));
+}
+
+// ===================== ANALYSIS =====================
+function renderAnalysis() {
+  const totals   = marks.map(m => +(m.pb * 0.5 + m.pa * 0.5).toFixed(1));
+  const passing  = totals.filter(t => t >= 40).length;
+  const avg      = (totals.reduce((a,b)=>a+b,0)/totals.length).toFixed(1);
+  const highest  = Math.max(...totals);
+  const lowest   = Math.min(...totals);
+  const passRate = ((passing/totals.length)*100).toFixed(0);
+
+  document.getElementById('analysis-stats').innerHTML = `
+    <div class="stat-card"><div class="stat-val">${avg}</div><div class="stat-label">Class Average</div></div>
+    <div class="stat-card teal"><div class="stat-val">${passRate}%</div><div class="stat-label">Pass Rate</div></div>
+    <div class="stat-card orange"><div class="stat-val">${highest}</div><div class="stat-label">Highest</div></div>
+    <div class="stat-card red"><div class="stat-val">${lowest}</div><div class="stat-label">Lowest</div></div>
+  `;
+
+  const gradeBuckets = { 'A+':0,'A':0,'A-':0,'B+':0,'B':0,'B-':0,'C+':0,'C':0,'C-':0,'D':0,'F':0 };
+  totals.forEach(t => { const g = getGrade(t); gradeBuckets[g]++; });
+  const gradeLabels = Object.keys(gradeBuckets);
+  const gradeCounts = Object.values(gradeBuckets);
+  const maxG = Math.max(...gradeCounts, 1);
+  const colors = ['#1a9e8f','#2e6da4','#2e6da4','#5a9fd4','#5a9fd4','#5a9fd4','#e07b00','#e07b00','#e07b00','#c0392b','#7f1d1d'];
+
+  let gradeHTML = '<div style="display:flex;align-items:flex-end;gap:8px;height:120px;padding:0 10px;">';
+  gradeLabels.forEach((g, i) => {
+    const h = gradeCounts[i] > 0 ? Math.max(20, (gradeCounts[i]/maxG)*100) : 0;
+    gradeHTML += `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;">
+      <span style="font-size:11px;font-weight:700;color:${colors[i]}">${gradeCounts[i]||''}</span>
+      <div style="width:100%;height:${h}px;background:${gradeCounts[i]?colors[i]:'#eee'};border-radius:4px 4px 0 0;"></div>
+      <span style="font-size:11px;color:#5a7a96">${g}</span>
+    </div>`;
+  });
+  gradeHTML += '</div>';
+  document.getElementById('grade-chart').innerHTML = gradeHTML;
+
+  const coData = computeCOAchievement();
+  renderCOAnalysisChart(coData);
+  updateCOPage(coData);
+  renderCQI(coData, +passRate);
+}
+
+function computeCOAchievement() {
+  const pbAvg = marks.reduce((a,m)=>a+m.pb,0)/marks.length;
+  const paAvg = marks.reduce((a,m)=>a+m.pa,0)/marks.length;
+  return [
+    { co:'CO1', val: +pbAvg.toFixed(1), target:50 },
+    { co:'CO2', val: +pbAvg.toFixed(1), target:50 },
+    { co:'CO3', val: +pbAvg.toFixed(1), target:50 },
+    { co:'CO4', val: +paAvg.toFixed(1), target:50 },
+    { co:'CO5', val: +paAvg.toFixed(1), target:50 },
+  ];
+}
+
+function renderCOAnalysisChart(coData) {
+  const maxV = Math.max(...coData.map(d=>d.val), 100);
+  let html = '<div style="display:flex;flex-direction:column;gap:10px;padding:0 4px;">';
+  coData.forEach(d => {
+    const pct = (d.val/maxV)*100;
+    const met = d.val >= d.target;
+    html += `<div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+        <span style="font-size:13px;font-weight:600">${d.co}</span>
+        <span style="font-size:13px;color:${met?'#0e7a6a':'#c0392b'};font-weight:700">${d.val}% ${met?'✅':'⚠️'}</span>
+      </div>
+      <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${met?'#1a9e8f':'#e07b00'}"></div></div>
+      <div style="font-size:11px;color:#5a7a96;margin-top:2px">Target: ${d.target}%</div>
+    </div>`;
+  });
+  html += '</div>';
+  document.getElementById('co-analysis-chart').innerHTML = html;
+}
+
+function updateCOPage(coData) {
+  coData.forEach(d => {
+    const el = document.getElementById(d.co.toLowerCase()+'-ach');
+    if (el) el.innerHTML = `<span style="color:${d.val>=d.target?'#0e7a6a':'#c0392b'};font-weight:700">${d.val}%</span>`;
+  });
+}
+
+function renderCOChart() {
+  const coData = computeCOAchievement();
+  updateCOPage(coData);
+  const maxV = Math.max(...coData.map(d=>d.val), 100);
+  let html = '<div style="display:flex;flex-direction:column;gap:10px;padding:0 4px;">';
+  coData.forEach(d => {
+    const pct = (d.val/maxV)*100;
+    const met = d.val >= d.target;
+    html += `<div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+        <span style="font-size:13px;font-weight:600">${d.co}</span>
+        <span style="font-size:13px;color:${met?'#0e7a6a':'#c0392b'};font-weight:700">${d.val}% ${met?'✅':'⚠️'}</span>
+      </div>
+      <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${met?'#1a9e8f':'#e07b00'}"></div></div>
+      <div style="font-size:11px;color:#5a7a96;margin-top:2px">Target: ${d.target}%</div>
+    </div>`;
+  });
+  html += '</div>';
+  document.getElementById('co-bar-chart').innerHTML = html;
+}
+
+function renderCQI(coData, passRate) {
+  const weak = coData.filter(d => d.val < d.target);
+  let html = '';
+  if (passRate < 70) html += `<div class="alert alert-lock" style="margin-bottom:10px">⚠️ Pass rate is <strong>${passRate}%</strong>. Consider additional tutorials or remedial classes.</div>`;
+  if (weak.length > 0) html += `<div class="alert alert-lock" style="margin-bottom:10px">⚠️ COs not meeting target: <strong>${weak.map(d=>d.co).join(', ')}</strong>. Review teaching strategy.</div>`;
+  if (weak.length === 0 && passRate >= 70) html += `<div class="alert alert-info">✅ All COs met the target and pass rate is satisfactory.</div>`;
+  html += `<table style="width:100%;font-size:13px;border-collapse:collapse;margin-top:10px">
+    <tr><th style="background:#e8f1f9;padding:8px 12px;text-align:left">Area</th><th style="background:#e8f1f9;padding:8px 12px;text-align:left">Recommendation</th></tr>
+    <tr><td style="padding:8px 12px;border-bottom:1px solid #eef2f6">Teaching Method</td><td style="padding:8px 12px;border-bottom:1px solid #eef2f6">Increase use of worked examples and visual aids for truss analysis chapters</td></tr>
+    <tr><td style="padding:8px 12px;border-bottom:1px solid #eef2f6">Assessment</td><td style="padding:8px 12px;border-bottom:1px solid #eef2f6">Include more progressive practice questions aligned with Bloom's C3–C4 level</td></tr>
+    <tr><td style="padding:8px 12px;border-bottom:1px solid #eef2f6">Student Support</td><td style="padding:8px 12px;border-bottom:1px solid #eef2f6">Provide consultation hours and online discussion forum for problem-solving</td></tr>
+    <tr><td style="padding:8px 12px">Notes &amp; Materials</td><td style="padding:8px 12px">Upload supplementary reference materials and solution videos for each chapter</td></tr>
+  </table>`;
+  document.getElementById('cqi-content').innerHTML = html;
+}
+
+// ===================== NOTES =====================
+function renderNotes() {
+  const grid = document.getElementById('chapter-grid');
+  grid.innerHTML = '';
+  CHAPTERS.forEach((ch, i) => {
+    const chNotes = notes.filter(n => n.chapter === i);
+    let linksHTML = chNotes.length === 0
+      ? `<div class="ch-link-row"><span class="ch-link-label" style="color:#aaa;">No materials uploaded yet</span></div>`
+      : chNotes.map(n => `<div class="ch-link-row">
+          <span class="ch-link-label"><a href="${n.url}" target="_blank" style="color:var(--accent);text-decoration:none;">📄 ${n.label}</a></span>
+          <span class="badge badge-blue">${n.type}</span>
+        </div>`).join('');
+    grid.innerHTML += `<div class="chapter-card">
+      <div class="ch-num">Chapter ${i+1}</div>
+      <div class="ch-title">${ch.title}</div>
+      <div style="font-size:11px;color:#5a7a96;margin-bottom:8px">CO: ${ch.co}</div>
+      <div class="ch-links">${linksHTML}</div>
+    </div>`;
+  });
+}
+
+function addNote() {
+  const chapter = +document.getElementById('note-chapter').value;
+  const type    = document.getElementById('note-type').value;
+  const label   = document.getElementById('note-label').value.trim();
+  const url     = document.getElementById('note-url').value.trim();
+  if (!label || !url) { alert('Please fill in both label and URL.'); return; }
+  notes.push({ chapter, type, label, url });
+  localStorage.setItem('dcc_notes', JSON.stringify(notes));
+  document.getElementById('note-label').value = '';
+  document.getElementById('note-url').value   = '';
+  renderNotes();
+}
+
+// ===================== JSU =====================
+function switchJSU(tab) {
+  document.querySelectorAll('.jsu-tab').forEach((t,i) => t.classList.toggle('active', (i===0&&tab==='ca')||(i===1&&tab==='fe')));
+  document.getElementById('jsu-ca').classList.toggle('active', tab==='ca');
+  document.getElementById('jsu-fe').classList.toggle('active', tab==='fe');
+}
+
+// ===================== LECTURER NAME =====================
+function saveLecturerName() {
+  lecName = document.getElementById('lec-name-input').value.trim() || '[Lecturer Name]';
+  localStorage.setItem('dcc_lec_name', lecName);
+  document.getElementById('lec-name-display').textContent = lecName;
+}
+
+// ===================== STUDENT REGISTRATION =====================
+function switchStudentTab(id) {
+  document.querySelectorAll('#page-students .assess-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('[id^="spanel-"]').forEach(p => p.classList.remove('active'));
+  document.getElementById('stab-' + id).classList.add('active');
+  document.getElementById('spanel-' + id).classList.add('active');
+  if (id === 'list') { renderStudentList(); renderSectionsOverview(); }
+  if (id === 'register') renderPendingList();
+}
+
+// Self-register (student fills form)
+function selfRegister() {
+  const id      = document.getElementById('reg-id').value.trim().toUpperCase();
+  const name    = document.getElementById('reg-name').value.trim();
+  const section = document.getElementById('reg-section').value.trim();
+  const email   = document.getElementById('reg-email').value.trim();
+  const fb      = document.getElementById('reg-feedback');
+  if (!id || !name) { fb.innerHTML = '<div class="alert alert-lock">Please fill in Student ID and Full Name.</div>'; return; }
+  if (STUDENTS.find(s => s.id === id)) { fb.innerHTML = '<div class="alert alert-lock">Student ID already registered.</div>'; return; }
+  STUDENTS.push({ id, name, section, email, status: 'pending' });
+  marks.push({ pb: 0, pa: 0 });
+  saveStudents();
+  localStorage.setItem('dcc_marks', JSON.stringify(marks));
+  document.getElementById('reg-id').value = '';
+  document.getElementById('reg-name').value = '';
+  document.getElementById('reg-section').value = '';
+  document.getElementById('reg-email').value = '';
+  fb.innerHTML = `<div class="alert alert-success">✅ Registration submitted! Awaiting lecturer approval. (ID: ${id})</div>`;
+  populateStudentSelect();
+  renderPendingList();
+}
+
+// Bulk register by section (lecturer)
+function bulkRegister() {
+  const section = document.getElementById('bulk-section').value.trim();
+  const raw     = document.getElementById('bulk-data').value.trim();
+  const fb      = document.getElementById('bulk-feedback');
+  if (!raw) { fb.innerHTML = '<div class="alert alert-lock">Please enter student data.</div>'; return; }
+  const lines   = raw.split('\n').filter(l => l.trim());
+  let added = 0, skipped = 0;
+  lines.forEach(line => {
+    const parts = line.split('|').map(p => p.trim());
+    const id    = parts[0] ? parts[0].toUpperCase() : '';
+    const name  = parts[1] || '';
+    const sec   = parts[2] || section;
+    if (!id || !name) { skipped++; return; }
+    if (STUDENTS.find(s => s.id === id)) { skipped++; return; }
+    STUDENTS.push({ id, name, section: sec, email: '', status: 'approved' });
+    marks.push({ pb: 0, pa: 0 });
+    added++;
+  });
+  saveStudents();
+  localStorage.setItem('dcc_marks', JSON.stringify(marks));
+  document.getElementById('bulk-data').value = '';
+  fb.innerHTML = `<div class="alert alert-success">✅ ${added} student(s) added. ${skipped ? skipped + ' skipped (duplicate/invalid).' : ''}</div>`;
+  populateStudentSelect();
+  renderStudentList();
+  renderSectionsOverview();
+}
+
+// Approve pending student
+function approveStudent(idx) {
+  STUDENTS[idx].status = 'approved';
+  saveStudents();
+  renderPendingList();
+  renderStudentList();
+  populateStudentSelect();
+}
+
+// Remove student
+function removeStudent(idx) {
+  if (!confirm('Remove ' + STUDENTS[idx].name + ' from the system?')) return;
+  STUDENTS.splice(idx, 1);
+  marks.splice(idx, 1);
+  saveStudents();
+  localStorage.setItem('dcc_marks', JSON.stringify(marks));
+  populateStudentSelect();
+  renderStudentList();
+  renderPendingList();
+  renderSectionsOverview();
+}
+
+// Render pending approvals list
+function renderPendingList() {
+  const el = document.getElementById('pending-list');
+  if (!el) return;
+  const pending = STUDENTS.map((s,i)=>({...s,_i:i})).filter(s=>s.status==='pending');
+  if (pending.length === 0) {
+    el.innerHTML = '<div class="file-empty">No pending registrations.</div>';
+    return;
+  }
+  el.innerHTML = pending.map(s => `
+    <div class="sub-row">
+      <span class="file-icon">⏳</span>
+      <span class="sub-name">${s.name} <span style="font-size:11px;color:var(--muted);">(${s.id})</span></span>
+      <span class="badge badge-orange">${s.section || '—'}</span>
+      <button class="btn btn-teal btn-sm" onclick="approveStudent(${s._i})">✅ Approve</button>
+      <button class="file-del" onclick="removeStudent(${s._i})" title="Remove">✕</button>
+    </div>`).join('');
+}
+
+// Render sections overview
+function renderSectionsOverview() {
+  const el = document.getElementById('sections-overview');
+  if (!el) return;
+  const approved = STUDENTS.filter(s => s.status === 'approved');
+  const sections = [...new Set(approved.map(s => s.section || 'No Section'))].sort();
+  if (sections.length === 0) { el.innerHTML = '<div class="file-empty">No sections yet.</div>'; return; }
+  el.innerHTML = sections.map(sec => {
+    const count = approved.filter(s => (s.section || 'No Section') === sec).length;
+    return `<div class="sub-row">
+      <span class="file-icon">🏫</span>
+      <span class="sub-name">${sec}</span>
+      <span class="badge badge-blue">${count} student${count>1?'s':''}</span>
+    </div>`;
+  }).join('');
+  // Update filter-section dropdown
+  const sel = document.getElementById('filter-section');
+  if (sel) {
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">All Sections</option>';
+    sections.forEach(s => { sel.innerHTML += `<option value="${s}" ${s===cur?'selected':''}>${s}</option>`; });
+  }
+}
+
+// Render student list table with search/filter
+function renderStudentList() {
+  const tbl    = document.getElementById('student-list-table');
+  const stats  = document.getElementById('student-list-stats');
+  if (!tbl) return;
+  const search = (document.getElementById('search-student')?.value || '').toLowerCase();
+  const secF   = document.getElementById('filter-section')?.value  || '';
+  const statF  = document.getElementById('filter-status')?.value   || '';
+
+  let filtered = STUDENTS.map((s,i)=>({...s,_i:i})).filter(s => {
+    const matchSearch = !search || s.name.toLowerCase().includes(search) || s.id.toLowerCase().includes(search);
+    const matchSec    = !secF  || (s.section || 'No Section') === secF;
+    const matchStat   = !statF || s.status === statF;
+    return matchSearch && matchSec && matchStat;
+  });
+
+  const total    = STUDENTS.length;
+  const approved = STUDENTS.filter(s=>s.status==='approved').length;
+  const pending  = STUDENTS.filter(s=>s.status==='pending').length;
+  if (stats) stats.innerHTML = `
+    <div class="stat-card"><div class="stat-val">${total}</div><div class="stat-label">Total Students</div></div>
+    <div class="stat-card teal"><div class="stat-val">${approved}</div><div class="stat-label">Approved</div></div>
+    <div class="stat-card orange"><div class="stat-val">${pending}</div><div class="stat-label">Pending</div></div>
+    <div class="stat-card"><div class="stat-val">${[...new Set(STUDENTS.map(s=>s.section).filter(Boolean))].length}</div><div class="stat-label">Sections</div></div>
+  `;
+
+  if (filtered.length === 0) {
+    tbl.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#aaa;padding:16px">No students found.</td></tr>';
+    return;
+  }
+  let rows = `<tr><th>#</th><th>Student ID</th><th>Full Name</th><th>Section</th><th>Email</th><th>Status</th>${role==='lecturer'?'<th>Action</th>':''}</tr>`;
+  filtered.forEach((s, n) => {
+    const statusBadge = s.status === 'approved'
+      ? '<span class="badge badge-green">Approved</span>'
+      : '<span class="badge badge-orange">Pending</span>';
+    const actions = role === 'lecturer' ? `
+      ${s.status==='pending'?`<button class="btn btn-teal btn-sm" onclick="approveStudent(${s._i})" style="margin-right:4px">✅</button>`:''}
+      <button class="file-del" onclick="removeStudent(${s._i})" title="Remove">✕</button>` : '';
+    rows += `<tr>
+      <td>${n+1}</td>
+      <td>${s.id}</td>
+      <td>${s.name}</td>
+      <td>${s.section || '—'}</td>
+      <td style="font-size:12px">${s.email || '—'}</td>
+      <td>${statusBadge}</td>
+      ${role==='lecturer'?`<td>${actions}</td>`:''}
+    </tr>`;
+  });
+  tbl.innerHTML = rows;
+  renderSectionsOverview();
+}
+
+// ===================== INIT =====================
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('lec-name-display').textContent = lecName;
+  document.getElementById('lec-name-input').value = lecName !== '[Lecturer Name]' ? lecName : '';
+  populateStudentSelect();
+  setRole('lecturer');
+  renderNotes();
+  renderMarksTable();
+  renderAnalysis();
+  renderAllAssessFiles();
+  renderAllSubmissions();
+});
+</script>
+</body>
+</html>
